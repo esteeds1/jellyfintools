@@ -4,6 +4,8 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.BingeSync;
@@ -22,5 +24,29 @@ public sealed class ServiceRegistrator : IPluginServiceRegistrator
     {
         services.AddSingleton<PlaylistStore>();
         services.AddSingleton<IptvStore>();
+        services.Configure<MvcOptions>(options => options.Conventions.Add(new BingeControllerConvention()));
+    }
+}
+
+
+// Jellyfin can discover controllers from superseded copies of the plugin.
+// Keep one controller without deleting files or changing the sync routes.
+internal sealed class BingeControllerConvention : IApplicationModelConvention
+{
+    public void Apply(ApplicationModel application)
+    {
+        var controllerType = typeof(BingePlaylistsController);
+        var assemblyName = controllerType.Assembly.GetName().Name;
+        var controllers = application.Controllers
+            .Where(controller => controller.ControllerType.FullName == controllerType.FullName
+                && controller.ControllerType.Assembly.GetName().Name == assemblyName)
+            .OrderByDescending(controller => controller.ControllerType.Assembly.GetName().Version)
+            .ThenByDescending(controller => controller.ControllerType.AsType() == controllerType)
+            .ToArray();
+
+        foreach (var duplicate in controllers.Skip(1))
+        {
+            application.Controllers.Remove(duplicate);
+        }
     }
 }
