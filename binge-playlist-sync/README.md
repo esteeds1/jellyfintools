@@ -57,3 +57,12 @@ must forward this route as well as the existing playlist route.
 ## Licence
 
 GPL-3.0-only. See [LICENSE](LICENSE).
+
+## Reset a Hidden Titles PIN
+
+In Jellyfin, open **Dashboard → Plugins → Media Harbour Plugin**. Select the
+Jellyfin user and choose **Reset Hidden Titles PIN**. On the Apple TV, open
+**Hidden Titles** and choose **Check Jellyfin PIN Reset**. Hidden titles and
+keyword rules stay saved. The reset applies to devices whose PIN recovery is
+linked to that Jellyfin user. If a PIN was set before the plugin was installed,
+unlock Hidden Titles once and choose **Link Jellyfin PIN Recovery**.

@@ -11,10 +11,19 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Jellyfin.Plugin.BingeSync;
 
 public sealed class Plugin(IApplicationPaths paths, IXmlSerializer serializer)
-    : BasePlugin<BasePluginConfiguration>(paths, serializer)
+    : BasePlugin<BasePluginConfiguration>(paths, serializer), IHasWebPages
 {
     public override string Name => "Media Harbour Plugin";
-    public override string Description => "Syncs Binge playlists, playlist progress, IPTV Favourites and Recently Watched for each Jellyfin user.";
+    public override string Description => "Syncs Binge playlists, playlist progress, IPTV Favourites and Recently Watched for each Jellyfin user, with Hidden Titles PIN recovery.";
+    public IEnumerable<PluginPageInfo> GetPages()
+    {
+        yield return new PluginPageInfo
+        {
+            Name = "MediaHarbourPin",
+            EmbeddedResourcePath = "Jellyfin.Plugin.BingeSync.HiddenTitlesPin.html"
+        };
+    }
+
     public override Guid Id => Guid.Parse("ec199d02-59bc-4ad2-89b4-38011fa74983");
 }
 
@@ -24,6 +33,7 @@ public sealed class ServiceRegistrator : IPluginServiceRegistrator
     {
         services.AddSingleton<PlaylistStore>();
         services.AddSingleton<IptvStore>();
+        services.AddSingleton<HiddenTitlesPinStore>();
         services.Configure<MvcOptions>(options => options.Conventions.Add(new BingeControllerConvention()));
     }
 }

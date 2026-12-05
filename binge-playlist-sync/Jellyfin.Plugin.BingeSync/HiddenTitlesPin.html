@@ -1,0 +1,57 @@
+<div id="MediaHarbourPinPage" data-role="page" class="page type-interior pluginConfigurationPage">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2>Media Harbour Plugin</h2>
+            <form>
+                <h3>Hidden Titles PIN</h3>
+                <p>Reset the PIN on Apple TVs linked to the selected Jellyfin account. Hidden titles and keyword rules stay saved. On the Apple TV, open Hidden Titles and select Check Jellyfin PIN Reset.</p>
+                <div class="selectContainer">
+                    <label for="mediaHarbourUser">Jellyfin user</label>
+                    <select id="mediaHarbourUser" is="emby-select" required></select>
+                </div>
+                <button type="submit" is="emby-button" class="raised button-submit block" disabled>Reset Hidden Titles PIN</button>
+                <p role="status"></p>
+            </form>
+        </div>
+    </div>
+    <script>
+        (() => {
+            const page = document.querySelector('#MediaHarbourPinPage');
+            const form = page.querySelector('form');
+            const users = form.querySelector('select');
+            const button = form.querySelector('button');
+            const status = form.querySelector('[role="status"]');
+            page.addEventListener('viewshow', async () => {
+                button.disabled = true;
+                users.replaceChildren(new Option('Select a Jellyfin user', ''));
+                status.textContent = 'Loading users…';
+                try {
+                    const accounts = await ApiClient.getUsers();
+                    accounts.sort((a, b) => a.Name.localeCompare(b.Name));
+                    for (const user of accounts) users.add(new Option(user.Name, user.Id));
+                    status.textContent = '';
+                    button.disabled = false;
+                } catch {
+                    status.textContent = 'Could not load Jellyfin users.';
+                }
+            });
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (button.disabled || !users.value || !window.confirm('Reset the Hidden Titles PIN for ' + users.selectedOptions[0].text + '?')) return;
+                button.disabled = true;
+                status.textContent = '';
+                try {
+                    await ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('BingeSync/v1/HiddenTitlesPin/Reset/' + encodeURIComponent(users.value))
+                    });
+                    status.textContent = 'PIN reset sent. Check for the reset on the Apple TV.';
+                } catch {
+                    status.textContent = 'The PIN reset failed.';
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        })();
+    </script>
+</div>

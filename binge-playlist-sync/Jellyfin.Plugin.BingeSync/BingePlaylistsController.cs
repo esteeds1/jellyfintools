@@ -1,3 +1,4 @@
+using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace Jellyfin.Plugin.BingeSync;
 [Authorize]
 [Route("BingeSync/v1/Playlists")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class BingePlaylistsController(PlaylistStore store, IptvStore iptv) : ControllerBase
+public sealed class BingePlaylistsController(PlaylistStore store, IptvStore iptv, HiddenTitlesPinStore pins) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<Snapshot>> Get([FromQuery] string? revision, CancellationToken cancellationToken)
@@ -64,6 +65,23 @@ public sealed class BingePlaylistsController(PlaylistStore store, IptvStore iptv
         if (!IptvStore.IsValid(write)) return BadRequest("Invalid IPTV snapshot.");
         var result = await iptv.ExchangeAsync(userId, write, cancellationToken).ConfigureAwait(false);
         return result is null ? Conflict() : Ok(result);
+    }
+
+    [HttpGet("/BingeSync/v1/HiddenTitlesPin")]
+    public async Task<ActionResult<HiddenTitlesPinRevision>> GetHiddenTitlesPin(CancellationToken cancellationToken)
+    {
+        if (UserId() is not { } userId) return Forbid();
+        return Ok(new HiddenTitlesPinRevision(await pins.ReadAsync(userId, cancellationToken).ConfigureAwait(false)));
+    }
+
+    [HttpPost("/BingeSync/v1/HiddenTitlesPin/Reset/{userId:guid}")]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public async Task<IActionResult> ResetHiddenTitlesPin(Guid userId, CancellationToken cancellationToken)
+    {
+        if (UserId() is null) return Forbid();
+        if (userId == Guid.Empty) return BadRequest();
+        await pins.ResetAsync(userId, cancellationToken).ConfigureAwait(false);
+        return NoContent();
     }
 
     private Guid? UserId()
